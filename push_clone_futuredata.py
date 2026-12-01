@@ -144,6 +144,7 @@ END
 
 
 def install_mysql_event(conn: pymysql.connections.Connection, interval_hours: int = 1) -> None:
+    event_sql = build_event_sql(interval_hours=interval_hours)
     ensure_futuredata_table(conn)
     with conn.cursor() as cur:
         cur.execute("SELECT @@event_scheduler AS ev_sched")
@@ -155,7 +156,7 @@ def install_mysql_event(conn: pymysql.connections.Connection, interval_hours: in
                 "(e.g. make_test_clone.sh -E) before installing the event."
             )
         cur.execute(f"DROP EVENT IF EXISTS `{EVENT_NAME}`")
-        cur.execute(build_event_sql(interval_hours=interval_hours))
+        cur.execute(event_sql)
     conn.commit()
 
 
