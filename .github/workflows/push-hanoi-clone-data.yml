@@ -46,7 +46,8 @@ jobs:
         if: ${{ inputs.mode == 'regenerate-and-push' }}
         env:
           HANOI_CLONE_MYSQL_DSN: ${{ secrets.HANOI_CLONE_MYSQL_DSN }}
-        run: python generate_clone_futuredata.py --horizon-days "${{ inputs.horizon_days }}"
+          HORIZON_DAYS: ${{ inputs.horizon_days }}
+        run: python generate_clone_futuredata.py --horizon-days "$HORIZON_DAYS"
 
       - name: Push due rows from futuredata to mydata
         if: ${{ inputs.mode == 'push' || inputs.mode == 'regenerate-and-push' || github.event_name == 'schedule' }}
