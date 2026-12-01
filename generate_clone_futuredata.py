@@ -721,17 +721,33 @@ def write_futuredata(
     ensure_futuredata_table(conn)
     col_sql = ", ".join(f"`{c}`" for c in INSERT_COLUMNS)
     val_sql = ", ".join(["%s"] * len(INSERT_COLUMNS))
-    insert_sql = f"INSERT INTO `futuredata` ({col_sql}) VALUES ({val_sql})"
+    target_table = "futuredata_staging" if truncate_existing else "futuredata"
+    insert_sql = f"INSERT INTO `{target_table}` ({col_sql}) VALUES ({val_sql})"
 
     with conn.cursor() as cur:
         if truncate_existing:
-            cur.execute("TRUNCATE TABLE `futuredata`")
+            cur.execute("DROP TABLE IF EXISTS `futuredata_staging`")
+            cur.execute("DROP TABLE IF EXISTS `futuredata_old`")
+            cur.execute("CREATE TABLE `futuredata_staging` LIKE `futuredata`")
         inserted = 0
-        for idx in range(0, len(rows), batch_size):
-            batch = rows[idx : idx + batch_size]
-            cur.executemany(insert_sql, batch)
-            inserted += len(batch)
-            conn.commit()
+        try:
+            for idx in range(0, len(rows), batch_size):
+                batch = rows[idx : idx + batch_size]
+                cur.executemany(insert_sql, batch)
+                inserted += len(batch)
+                conn.commit()
+            if truncate_existing:
+                cur.execute(
+                    "RENAME TABLE `futuredata` TO `futuredata_old`, `futuredata_staging` TO `futuredata`"
+                )
+                cur.execute("DROP TABLE IF EXISTS `futuredata_old`")
+                conn.commit()
+        except Exception:
+            conn.rollback()
+            if truncate_existing:
+                cur.execute("DROP TABLE IF EXISTS `futuredata_staging`")
+                conn.commit()
+            raise
     return inserted
 
 
