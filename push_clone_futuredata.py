@@ -57,11 +57,17 @@ def move_due_rows(
             INSERT INTO `mydata` ({COLUMNS_SQL})
             SELECT {PREFIXED_COLUMNS_SQL}
             FROM `futuredata` f
+            JOIN (
+                SELECT MIN(`id`) AS `min_id`
+                FROM `futuredata`
+                WHERE `date1` <= %s
+                GROUP BY `instr_id`, `date1`
+            ) dedup
+              ON dedup.`min_id` = f.`id`
             LEFT JOIN `mydata` m
               ON m.`instr_id` = f.`instr_id`
              AND m.`date1` = f.`date1`
-            WHERE f.`date1` <= %s
-              AND m.`instr_id` IS NULL
+            WHERE m.`instr_id` IS NULL
         """
         cur.execute(insert_sql, (cutoff_str,))
         rows_inserted = int(cur.rowcount or 0)
@@ -117,11 +123,17 @@ BEGIN
     INSERT INTO `mydata` ({COLUMNS_SQL})
     SELECT {PREFIXED_COLUMNS_SQL}
     FROM `futuredata` f
+    JOIN (
+        SELECT MIN(`id`) AS `min_id`
+        FROM `futuredata`
+        WHERE `date1` <= v_cutoff
+        GROUP BY `instr_id`, `date1`
+    ) dedup
+      ON dedup.`min_id` = f.`id`
     LEFT JOIN `mydata` m
       ON m.`instr_id` = f.`instr_id`
      AND m.`date1` = f.`date1`
-    WHERE f.`date1` <= v_cutoff
-      AND m.`instr_id` IS NULL;
+    WHERE m.`instr_id` IS NULL;
 
     DELETE FROM `futuredata`
     WHERE `date1` <= v_cutoff;
