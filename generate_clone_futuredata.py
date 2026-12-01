@@ -643,12 +643,16 @@ def synthesize_future_rows(
                 child_by_dt[dt].append((kid, cf_obj))
 
         # Now emit master rows summarizing children at each timestamp
+        master_data_state = {col: st.last_value for col, st in master.data_stats.items()}
         master_cf_state = {k: st.last_value for k, st in master.custom_field_stats.items()}
         prev_dt = master.last_date
         for dt in sched:
             dt_days = max((dt - prev_dt).total_seconds() / 86400.0, 1.0 / 96.0)
             shock = get_group_shock(master.type1, master.subtype1, dt.date())
             data_values = dict(master.raw_data_defaults)
+            for col, st in master.data_stats.items():
+                master_data_state[col] = step_field_value(master_data_state[col], st, dt_days, rng, shock)
+                data_values[col] = format_numeric(master_data_state[col], st.decimals, as_string=True)
             cf_obj = dict(master.custom_fields_template) if master.custom_fields_template is not None else None
 
             if cf_obj is not None:
