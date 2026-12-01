@@ -759,7 +759,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         now_utc = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
-        start_dt = (ref_date + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+        start_dt = ref_date.replace(hour=0, minute=0, second=0, microsecond=0)
         end_dt = (max(now_utc, ref_date) + timedelta(days=args.horizon_days)).replace(
             hour=23, minute=59, second=59, microsecond=0
         )
