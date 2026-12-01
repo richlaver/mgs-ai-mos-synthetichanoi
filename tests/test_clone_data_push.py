@@ -11,8 +11,9 @@ from generate_clone_futuredata import (
     build_schedule,
     parse_mysql_dsn,
     synthesize_future_rows,
+    write_futuredata,
 )
-from push_clone_futuredata import build_event_sql, move_due_rows
+from push_clone_futuredata import build_event_sql, install_mysql_event, move_due_rows
 
 
 class TestCloneDataPush(unittest.TestCase):
@@ -225,10 +226,17 @@ class TestCloneDataPush(unittest.TestCase):
         self.assertIn("CREATE EVENT `ev_push_futuredata_to_mydata`", sql)
         self.assertIn("EVERY 1 HOUR", sql)
         self.assertIn("`instrument_ID`", sql)
+        self.assertIn("GROUP BY `instr_id`, `date1`", sql)
         self.assertIn("LEFT JOIN `mydata` m", sql)
 
         with self.assertRaises(ValueError):
             build_event_sql(interval_hours=0)
+
+        # Invalid interval must raise before touching any existing event.
+        bad_conn = MagicMock()
+        with self.assertRaises(ValueError):
+            install_mysql_event(bad_conn, interval_hours=0)
+        bad_conn.cursor.assert_not_called()
 
         conn = MagicMock()
         cur = MagicMock()
@@ -239,6 +247,22 @@ class TestCloneDataPush(unittest.TestCase):
         self.assertEqual(res["rows_due"], 0)
         self.assertEqual(res["rows_inserted"], 0)
         self.assertEqual(res["rows_deleted"], 0)
+
+    def test_write_futuredata_staging_swap_and_cleanup_on_failure(self) -> None:
+        conn = MagicMock()
+        cur = MagicMock()
+        conn.cursor.return_value.__enter__.return_value = cur
+        cur.fetchone.return_value = {"cnt": 1}
+        cur.executemany.side_effect = RuntimeError("mid-batch boom")
+
+        with self.assertRaises(RuntimeError):
+            write_futuredata(conn, [("row",)], truncate_existing=True, batch_size=1)
+
+        executed_sql = [call.args[0] for call in cur.execute.call_args_list]
+        self.assertTrue(any("CREATE TABLE `futuredata_staging` LIKE `futuredata`" in s for s in executed_sql))
+        self.assertFalse(any("RENAME TABLE" in s for s in executed_sql))
+        self.assertFalse(any("TRUNCATE TABLE" in s for s in executed_sql))
+        self.assertEqual(executed_sql[-1], "DROP TABLE IF EXISTS `futuredata_staging`")
 
 
 if __name__ == "__main__":
