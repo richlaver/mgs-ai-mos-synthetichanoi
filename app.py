@@ -1076,7 +1076,7 @@ def run_database_write_job(
                 delete_target_rows_from_date(
                     target_cursor,
                     target_connection,
-                    "mydata",
+                    "futuredata",
                     preserve_before_date,
                     root,
                     runtime,
@@ -1084,7 +1084,7 @@ def run_database_write_job(
                 delete_target_rows_from_date(
                     target_cursor,
                     target_connection,
-                    "futuredata",
+                    "mydata",
                     preserve_before_date,
                     root,
                     runtime,
